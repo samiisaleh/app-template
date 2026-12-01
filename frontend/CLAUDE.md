@@ -1,0 +1,12 @@
+# Frontend
+
+React 19 + TypeScript + Vite. No router or state library yet: add one only when a feature needs it.
+
+- `src/api.ts`: the only place that calls `fetch`. Add a typed function per endpoint; errors throw `ApiError` with the server's `detail`.
+- `src/useSession.ts`: JWT + username in localStorage.
+- `src/components/`: small presentational components; `App.tsx` owns state.
+- Styling: plain CSS in `src/styles.css` (CSS variables, light/dark via `color-scheme`).
+- Dev server proxies `/api` → `localhost:8080` (`vite.config.ts`).
+
+## Tests
+Vitest + Testing Library (`npm test`). Stub the network with `mockFetch({ 'METHOD /api/path': () => ({ status, body }) })` from `src/test/fakeApi.ts`; unrouted calls fail the test. Query by role/label/text as a user would, not by class names.

@@ -1,0 +1,36 @@
+# Message Board
+
+<!-- template-only:start -->
+> **This repo is the app template.** The message board is a working reference example. To start a new app, use the `new-app` skill (`.claude/skills/new-app/SKILL.md`): "new app: <idea>". Improvements that every app should get belong here.
+<!-- template-only:end -->
+
+Public message board: anyone reads; logged-in users post, like, and delete their own posts.
+
+## Layout
+- `backend/` Spring Boot 4.2, Java 25, Maven, Postgres 18, Flyway, JWT (HS256). See `backend/CLAUDE.md`.
+- `frontend/` React 19 + TypeScript + Vite, Vitest. See `frontend/CLAUDE.md`.
+- `loadtest/` k6 script + Grafana screenshot. `observability/` Prometheus + Grafana config.
+- `.github/workflows/` CI (tests), PR perf test + Claude review, `@claude` mentions.
+
+## Commands
+| What | Command |
+|---|---|
+| Backend unit tests (fast, no Docker) | `cd backend && ./mvnw test` |
+| Backend all tests (needs Docker) | `cd backend && ./mvnw verify` |
+| Frontend tests / lint / build | `cd frontend && npm test && npm run lint && npm run build` |
+| Run everything locally | `cd backend && ./mvnw -q package -DskipTests && cd .. && docker compose up -d --build --wait` then `cd frontend && npm run dev` |
+| Load test + screenshot | `./loadtest/run.sh` → `loadtest/results/` |
+| Cloud session: start Docker first | `pgrep dockerd \|\| (sudo dockerd > /tmp/dockerd.log 2>&1 &)` |
+
+## Rules for every change
+1. **Tests are required.** New backend behaviour → unit test (`*Test.java`) for logic + integration test (`*IT.java`) for the HTTP flow. New UI behaviour → a test in `*.test.tsx`.
+2. **Schema changes only via a new Flyway file** `backend/src/main/resources/db/migration/V<next>__<desc>.sql`. Never edit an existing migration.
+3. **Every write endpoint requires auth.** Public routes are listed in `SecurityConfig` — keep that list minimal.
+4. **Performance budget** (enforced on PRs by k6): p95 < 300 ms reads, < 500 ms writes, < 1% errors. List endpoints must be paginated. Watch for N+1 queries.
+5. Run the relevant tests before committing. Keep PRs small: one feature per PR.
+6. Update this file (or the subfolder CLAUDE.md) when you add a command, convention, or gotcha. Keep it short.
+
+## API (all under `/api`)
+`POST auth/register|login {username,password}` → `{token, username}` ·
+`GET posts?page&size` (public) · `POST posts {content}` · `DELETE posts/{id}` (author only) ·
+`PUT|DELETE posts/{id}/like` (idempotent). Errors are RFC 9457 problem+json (`detail` field).
