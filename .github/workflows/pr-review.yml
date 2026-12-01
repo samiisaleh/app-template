@@ -45,6 +45,7 @@ jobs:
       # PR runs: perf-reports/pr-<n>/<run id>/   Main runs: perf-reports/main/ (the baseline, overwritten)
       - name: Publish results to perf-reports branch
         id: publish
+        if: github.actor != 'dependabot[bot]'   # Dependabot PRs get a read-only token
         env:
           DIR: ${{ github.event_name == 'pull_request' && format('pr-{0}/{1}', github.event.pull_request.number, github.run_id) || 'main' }}
         run: |
@@ -62,7 +63,7 @@ jobs:
           echo "url=${{ github.server_url }}/${{ github.repository }}/blob/perf-reports/$DIR/dashboard.png?raw=true" >> "$GITHUB_OUTPUT"
 
       - name: Comment results on PR
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -96,7 +97,8 @@ jobs:
 
   claude-review:
     needs: perf
-    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft
+    # Skipped for Dependabot: its PRs can't read secrets. Tests + load test still gate them.
+    if: always() && github.event_name == 'pull_request' && !github.event.pull_request.draft && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
