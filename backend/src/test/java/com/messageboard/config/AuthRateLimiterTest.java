@@ -43,4 +43,12 @@ class AuthRateLimiterTest {
 
         assertThat(limiter.tryAcquire("1.1.1.1")).isTrue();
     }
+
+    @Test
+    void memoryStaysBoundedUnderAFloodOfDistinctClients() {
+        for (int i = 0; i < AuthRateLimiter.MAX_TRACKED_CLIENTS * 3; i++) {
+            limiter.tryAcquire("2001:db8::" + i);
+        }
+        assertThat(limiter.trackedClients()).isLessThanOrEqualTo(AuthRateLimiter.MAX_TRACKED_CLIENTS + 1);
+    }
 }

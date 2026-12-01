@@ -12,7 +12,7 @@ Package-by-feature under `com.messageboard`: `auth/`, `post/`, plus `config/` (s
 - `post.like_count` is denormalized: change it only via `PostRepository.adjustLikeCount`, in the same transaction as the like row, and only when a row was actually inserted/deleted. Seed data must set it too (`loadtest/seed.sql`).
 
 ## Security
-- `/api/auth/**` is rate limited per client IP (`app.security.auth-requests-per-minute`, default 10; in-memory, so per instance). Anything that signs up many users from one IP must raise it: `IntegrationTestBase` and the compose `app` service (load test) do.
+- `/api/auth/**` is rate limited per client IP (`app.security.auth-requests-per-minute`, default 10; in-memory, so per instance; memory capped at 10k tracked IPs). Client IP comes from `X-Forwarded-For` only when the request arrives from a private-network proxy (`server.forward-headers-strategy: native`), so it works behind a host's proxy and can't be spoofed from outside. `MockMvc` bypasses this: test it over real HTTP. Anything that signs up many users from one IP must raise it: `IntegrationTestBase` and the compose `app` service (load test) do.
 - Failed logins take the same time whether or not the username exists (`AuthService` hashes against a dummy). Keep it that way.
 - API responses send `Content-Security-Policy: default-src 'none'` (JSON only, never HTML).
 

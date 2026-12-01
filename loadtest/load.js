@@ -2,7 +2,7 @@
 // Fixed rate = every run sends the same load, so runs are comparable even if the app gets slower.
 // RULE: every API endpoint real users hit must appear in a scenario below, weighted like real traffic.
 //
-// Mix (steady phase, ~180 req/s):  anonymous browsing 120/s · member browsing 40/s · writes 20/s
+// Mix (steady phase, ~181 req/s):  anonymous browsing 120/s · member browsing 40/s · writes 20/s · logins 1/s
 // Run: ./loadtest/run.sh   (DURATION=1m by default)
 import http from 'k6/http'
 import { check } from 'k6'
@@ -21,10 +21,11 @@ const steady = (rate, exec) => ({
 export const options = {
   scenarios: {
     warmup: { executor: 'constant-arrival-rate', rate: 40, timeUnit: '1s', duration: WARMUP,
-              preAllocatedVUs: 20, maxVUs: 80, exec: 'browse', tags: { phase: 'warmup' } },
+              preAllocatedVUs: 20, maxVUs: 80, exec: 'warmup', tags: { phase: 'warmup' } },
     browse: steady(120, 'browse'),
     member_browse: steady(40, 'memberBrowse'),
     write: steady(20, 'write'),
+    login: steady(1, 'login'), // returning users; password hashing is slow on purpose
   },
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(95)', 'p(99)'],
   // Performance budget (steady phase only). The PR check fails if any is crossed.
@@ -32,6 +33,7 @@ export const options = {
     'http_req_failed{phase:steady}': ['rate<0.01'],
     'http_req_duration{kind:read,phase:steady}': ['p(95)<300'],
     'http_req_duration{kind:write,phase:steady}': ['p(95)<500'],
+    'http_req_duration{kind:auth,phase:steady}': ['p(95)<1000'], // own budget: hashing is deliberately slow
     dropped_iterations: ['count<50'], // the app could not keep up with the fixed rate
   },
 }
@@ -40,6 +42,7 @@ const tags = (kind, name) => ({ tags: { kind, name } }) // phase (warmup/steady)
 
 export function setup() {
   const tokens = []
+  const usernames = []
   for (let i = 0; i < 20; i++) {
     const username = `load_${Date.now().toString(36)}_${i}`
     const res = http.post(`${BASE}/api/auth/register`, JSON.stringify({ username, password: 'password123' }), {
@@ -47,8 +50,17 @@ export function setup() {
     })
     check(res, { registered: (r) => r.status === 201 })
     tokens.push(res.json('token'))
+    usernames.push(username)
   }
-  return { tokens }
+  return { tokens, usernames }
+}
+
+// Warm up every code path (reads AND writes) so JIT warm-up doesn't land in the measured phase.
+export function warmup(data) {
+  const r = Math.random()
+  if (r < 0.6) browse()
+  else if (r < 0.8) memberBrowse(data)
+  else write(data)
 }
 
 // Most visitors read the first page; fewer scroll deeper (pages 0-4 of 20,000 posts).
@@ -90,6 +102,15 @@ export function write(data) {
   }
 }
 
+// A returning user logs in (exercises the auth rate limiter and password hashing under load).
+export function login(data) {
+  const username = data.usernames[Math.floor(Math.random() * data.usernames.length)]
+  const res = http.post(`${BASE}/api/auth/login`, JSON.stringify({ username, password: 'password123' }), {
+    headers: JSON_HEADERS, ...tags('auth', 'POST /api/auth/login'),
+  })
+  check(res, { 'login 200': (r) => r.status === 200 })
+}
+
 // Writes results/summary.md (the PR comment body) and results/summary.json.
 export function handleSummary(data) {
   const m = data.metrics
@@ -108,8 +129,9 @@ export function handleSummary(data) {
     `|---|---|---|---|---|`,
     row('Reads (anonymous + members)', 'http_req_duration{kind:read,phase:steady}'),
     row('Writes (post, like, unlike, delete)', 'http_req_duration{kind:write,phase:steady}'),
+    row('Logins (password hashing, own budget)', 'http_req_duration{kind:auth,phase:steady}'),
     '',
-    `**Load:** fixed ~180 req/s after ${WARMUP} warm-up, on 20k seeded posts · **Requests:** ${m.http_reqs.values.count} · ` +
+    `**Load:** fixed ~181 req/s after ${WARMUP} warm-up, on 20k seeded posts · **Requests:** ${m.http_reqs.values.count} · ` +
       `**Failed:** ${(failed * 100).toFixed(2)}% ${pass('http_req_failed{phase:steady}')} · ` +
       `**Couldn't keep up (dropped):** ${dropped} ${pass('dropped_iterations')}`,
   ].join('\n')

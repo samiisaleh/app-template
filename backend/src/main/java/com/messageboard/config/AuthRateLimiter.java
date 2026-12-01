@@ -13,7 +13,7 @@ public class AuthRateLimiter {
     private record Window(long minute, int count) {
     }
 
-    private static final int MAX_TRACKED_CLIENTS = 10_000;
+    static final int MAX_TRACKED_CLIENTS = 10_000;
 
     private final int perMinute;
     private final Clock clock;
@@ -29,10 +29,17 @@ public class AuthRateLimiter {
         long minute = clock.millis() / 60_000;
         if (windows.size() > MAX_TRACKED_CLIENTS) {
             windows.values().removeIf(w -> w.minute() < minute);
+            if (windows.size() > MAX_TRACKED_CLIENTS) {
+                windows.clear(); // hard memory cap: a flood of distinct IPs can't grow the map without bound
+            }
         }
         Window w = windows.merge(clientKey, new Window(minute, 1),
                 (old, fresh) -> old.minute() == minute ? new Window(minute, old.count() + 1) : fresh);
         return w.count() <= perMinute;
+    }
+
+    int trackedClients() {
+        return windows.size();
     }
 
     /** Seconds until the current window ends (for the Retry-After header). */

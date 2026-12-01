@@ -57,10 +57,10 @@ test('another user sees the post, can like it, but cannot delete it', async ({ b
 
   // The like persisted: the author sees it after reloading.
   await author.reload()
-  await expect(author.getByRole('article').filter({ hasText: text }).getByRole('button', { name: /1/ })).toBeVisible()
+  await expect(author.getByRole('article').filter({ hasText: text }).getByRole('button', { name: /♡ 1/ })).toBeVisible()
 })
 
-test('logging in again keeps you signed in across reloads', async ({ page }) => {
+test('a session survives a reload, and logging out ends it', async ({ page }) => {
   const me = unique('keep')
   await signUp(page, me)
   await page.reload()
