@@ -24,10 +24,11 @@ Public message board: anyone reads; logged-in users post, like, and delete their
 | Cloud session: start Docker first | `pgrep dockerd \|\| (sudo dockerd > /tmp/dockerd.log 2>&1 &)` |
 
 ## Deployment (Railway)
-- Root `Dockerfile` builds frontend + backend into **one service**: Spring Boot serves the website at `/` and the API at `/api`. `railway.json` sets the health check. `backend/Dockerfile` is the fast local/CI variant (prebuilt jar).
-- New app: `python3 scripts/railway_setup.py <owner/repo>` creates the Railway project, Postgres, service, variables and domain (needs the Railway API token in the session environment). Merge to `main` → production deploys. Every PR gets its own preview environment and URL (own database).
+- Two Railway services. **`front`** (always on, tiny): Caddy serves the website and proxies `/api/*` to `web` over the private network (`frontend/Dockerfile`, `frontend/Caddyfile`, root dir `frontend/`). **`web`** (sleeps when idle): root `Dockerfile` builds the Spring Boot app (it can also serve the site directly). `backend/Dockerfile` is the fast local/CI variant (prebuilt jar).
+- While `web` wakes (~17 s), Caddy keeps retrying the connection (`lb_try_duration`) and the page shows the coffee screen (`CoffeeLoader`, only if loading takes >1 s). Caddy trusts Railway's proxies (`100.64.0.0/10`) so `X-Forwarded-For` still carries the real visitor IP to the rate limiter.
+- New app: `python3 scripts/railway_setup.py <owner/repo>` creates everything (project with PR previews, Postgres, `web`, `front`, variables, settings, public URL on `front`). Service settings go through Railway's API, not files: Railway deprecated `railway.json`. Merge to `main` → production deploys. Every PR gets its own preview environment and URL (own database).
 - Service variables: `APP_ENV=prod` (the app refuses to start with the dev `JWT_SECRET`), `JWT_SECRET`, `DB_URL`/`DB_USER`/`DB_PASSWORD` (from the Postgres service), `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health`.
-- **Sleeps when idle** (Railway Serverless, `railway.json` + Postgres setting): after ~10 min without traffic, it costs nothing; the first visit after takes ~17 s to wake (measured). Sleep settings apply from a service's next deploy. Idle DB connections close after 2 min (`hikari.minimum-idle: 0`) so the app can actually go quiet. Don't add background timers or polling without considering this.
+- **Sleeps when idle** (Railway Serverless setting on `web` and Postgres): after ~10 min without traffic, it costs nothing; the first visit after takes ~17 s to wake (measured). Sleep settings apply from a service's next deploy. Idle DB connections close after 2 min (`hikari.minimum-idle: 0`) so the app can actually go quiet. Don't add background timers or polling without considering this.
 - E2E against a deployed app: `cd frontend && PLAYWRIGHT_BASE_URL=https://<url> npm run e2e`.
 
 ## Rules for every change

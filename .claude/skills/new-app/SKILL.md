@@ -28,7 +28,7 @@ Then call `register_repo_root` (directory `/home/user/<slug>`).
 `scripts/new-app.sh <slug> "<Display Name>"`, commit "Rename template to <Display Name>", and `git push -u origin main`. Both commits go straight to `main`, which keeps the feature PR diff clean.
 
 ## 3b. Deploy (Railway)
-`python3 scripts/railway_setup.py $OWNER/<slug>`. It creates the Railway project (PR previews on), Postgres, the `web` service on `main`, variables and a public URL, then waits for the first deploy. The renamed template is a working app, so it goes live now, and the MVP PR gets its own preview URL.
+`python3 scripts/railway_setup.py $OWNER/<slug>`. It creates the Railway project (PR previews on), Postgres and `web` (both sleep when idle), the always-on `front` (website + coffee wake-up screen) with the public URL, and variables, then waits for the first deploy. The renamed template is a working app, so it goes live now, and the MVP PR gets its own preview URL.
 - `Repository ... not accessible`: Railway's GitHub app lacks access. Ask the user to allow it (github.com/settings/installations → Railway → All repositories), then re-run.
 - Any other API error (e.g. no token in this environment): skip deploying, finish the MVP, and tell the user what's missing.
 

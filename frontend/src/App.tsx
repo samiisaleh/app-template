@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, type Post } from './api'
+import { api, ApiError, type Post } from './api'
 import { AuthForm } from './components/AuthForm'
+import { CoffeeLoader } from './components/CoffeeLoader'
 import { PostForm } from './components/PostForm'
 import { PostItem } from './components/PostItem'
 import { useSession } from './useSession'
+
+// The server sleeps when idle and takes ~17 s to wake. While it does, show the coffee screen
+// (only if loading is slow) and quietly retry instead of showing an error.
+export const SLOW_MS = 1000
+export const RETRY_MS = 1500
+export const GIVE_UP_MS = 60_000
+const isWaking = (err: unknown) =>
+  err instanceof TypeError || (err instanceof ApiError && [502, 503, 504].includes(err.status))
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export default function App() {
   const { session, signIn, signOut } = useSession()
@@ -12,17 +22,35 @@ export default function App() {
   const [page, setPage] = useState(0)
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [slow, setSlow] = useState(false)
   const token = session?.token
 
   const refresh = useCallback(async () => {
+    setLoading(true)
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS)
+    const started = Date.now()
     try {
-      const first = await api.listPosts(token, 0)
-      setPosts(first.content)
-      setPage(0)
-      setHasMore(first.hasNext)
-      setError(null)
-    } catch (err) {
-      setError((err as Error).message)
+      for (;;) {
+        try {
+          const first = await api.listPosts(token, 0)
+          setPosts(first.content)
+          setPage(0)
+          setHasMore(first.hasNext)
+          setError(null)
+          return
+        } catch (err) {
+          if (!isWaking(err) || Date.now() - started > GIVE_UP_MS) {
+            setError((err as Error).message)
+            return
+          }
+          await pause(RETRY_MS)
+        }
+      }
+    } finally {
+      clearTimeout(slowTimer)
+      setLoading(false)
+      setSlow(false)
     }
   }, [token])
 
@@ -80,7 +108,8 @@ export default function App() {
       {error && <p role="alert">{error}</p>}
 
       <section aria-label="posts">
-        {posts.length === 0 && <p className="muted">No posts yet.</p>}
+        {loading && slow && <CoffeeLoader />}
+        {!loading && posts.length === 0 && <p className="muted">No posts yet.</p>}
         {posts.map((p) => (
           <PostItem
             key={p.id}

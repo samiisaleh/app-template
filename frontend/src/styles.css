@@ -17,3 +17,29 @@ button.danger { color: #dc2626; }
 p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 time, .muted, small { opacity: .65; font-size: .85em; }
 [role=alert] { color: #dc2626; }
+
+/* ---- Coffee wake-up screen ---- */
+.coffee { align-items: center; text-align: center; padding: 28px 16px; }
+.cup { position: relative; width: 72px; height: 84px; margin-bottom: 4px; }
+.mug { position: absolute; bottom: 0; left: 6px; width: 50px; height: 44px; background: var(--accent);
+  border-radius: 4px 4px 18px 18px; }
+.mug::after { content: ''; position: absolute; top: 6px; left: 6px; right: 6px; height: 8px; border-radius: 50%;
+  background: #6f4e37; } /* coffee surface */
+.handle { position: absolute; bottom: 12px; right: 4px; width: 16px; height: 20px; border: 5px solid var(--accent);
+  border-left: none; border-radius: 0 12px 12px 0; }
+.steam { position: absolute; bottom: 46px; width: 6px; height: 22px; border-radius: 6px; background: currentColor;
+  opacity: 0; animation: steam 2.4s ease-in-out infinite; }
+.s1 { left: 18px; } .s2 { left: 30px; animation-delay: .8s; } .s3 { left: 42px; animation-delay: 1.6s; }
+@keyframes steam {
+  0% { transform: translateY(8px) scaleY(.6); opacity: 0; }
+  40% { opacity: .35; }
+  100% { transform: translateY(-14px) scaleY(1.1); opacity: 0; }
+}
+.progress { width: 100%; max-width: 260px; height: 6px; border-radius: 6px; background: var(--border); overflow: hidden; }
+.progress span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px;
+  animation: fill 17s cubic-bezier(.2, .6, .4, 1) forwards; }
+@keyframes fill { to { width: 95%; } }
+@media (prefers-reduced-motion: reduce) {
+  .steam, .progress span { animation: none; }
+  .progress span { width: 60%; }
+}
