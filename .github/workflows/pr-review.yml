@@ -72,7 +72,7 @@ jobs:
           {
             echo "<!-- perf-report -->"
             if [ "$PASSED" = "true" ]; then echo "## ✅ Load test passed"; else echo "## ❌ Load test failed its performance budget"; fi
-            echo "_k6 · 40 readers + 10 writers · 1 min · commit ${GITHUB_SHA::7}_"
+            echo "_k6 · fixed ~180 req/s (160 reads, 20 writes) on seeded data · 20 s warm-up + 1 min · commit ${GITHUB_SHA::7}_"
             echo
             cat loadtest/results/summary.md
             echo
@@ -171,7 +171,11 @@ jobs:
                unbounded queries, loops doing I/O, large objects kept in memory) and point to the exact lines.
                If metrics are fine, say so in one line, but still review everything below with full rigor.
             2. Correctness bugs, security issues (auth on every write endpoint!), missing tests.
-            3. Context files (CLAUDE.md, backend/CLAUDE.md, frontend/CLAUDE.md) are the memory for future agents.
+            3. Load-test realism (CLAUDE.md rule 7). List the endpoints this PR adds or changes (controllers). Each must be
+               exercised in `loadtest/load.js` in a sensible scenario with a realistic weight, and new tables real users
+               would fill must be seeded in `loadtest/seed.sql`. Evidence: the endpoint table in .perf/current/resources.md
+               shows which endpoints were actually hit. Flag any gap and include the scenario code to add.
+            4. Context files (CLAUDE.md, backend/CLAUDE.md, frontend/CLAUDE.md) are the memory for future agents.
                If this PR adds or changes an endpoint, command, convention, dependency, or a non-obvious gotcha and
                the matching CLAUDE.md wasn't updated, flag it and give the exact line to add. If it already updates
                them, check the new text is accurate and short. Ignore routine changes that need no context.

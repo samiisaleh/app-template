@@ -54,7 +54,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(k6_http_reqs_total[$__rate_interval]))",
+          "expr": "sum(rate(k6_http_reqs_total[20s]))",
           "legendFormat": "total"
         }
       ]
@@ -101,7 +101,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (scenario) (rate(k6_http_req_duration_seconds[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (scenario) (rate(k6_http_req_duration_seconds{scenario!=\"\"}[20s])))",
           "legendFormat": "{{scenario}} p95"
         },
         {
@@ -110,7 +110,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum(rate(k6_http_req_duration_seconds[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum(rate(k6_http_req_duration_seconds{scenario!=\"\"}[20s])))",
           "legendFormat": "all p99"
         }
       ]
@@ -118,7 +118,7 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "k6: virtual users",
+      "title": "k6: simulated users busy at once",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -158,7 +158,7 @@
             "uid": "prometheus"
           },
           "expr": "sum(k6_vus)",
-          "legendFormat": "VUs"
+          "legendFormat": "busy VUs"
         }
       ]
     },
@@ -204,7 +204,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(k6_http_reqs_total{expected_response=\"false\"}[$__rate_interval])) or vector(0)",
+          "expr": "sum(rate(k6_http_reqs_total{expected_response=\"false\"}[20s])) or vector(0)",
           "legendFormat": "failed"
         }
       ]
@@ -251,7 +251,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[20s])))",
           "legendFormat": "{{method}} {{uri}}"
         }
       ]
@@ -298,7 +298,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (status) (rate(http_server_requests_seconds_count{uri!~\"/actuator.*\"}[$__rate_interval]))",
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{uri!~\"/actuator.*\"}[20s]))",
           "legendFormat": "{{status}}"
         }
       ]

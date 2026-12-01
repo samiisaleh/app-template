@@ -26,9 +26,10 @@ Public message board: anyone reads; logged-in users post, like, and delete their
 1. **Tests are required.** New backend behaviour → unit test (`*Test.java`) for logic + integration test (`*IT.java`) for the HTTP flow. New UI behaviour → a test in `*.test.tsx`.
 2. **Schema changes only via a new Flyway file** `backend/src/main/resources/db/migration/V<next>__<desc>.sql`. Never edit an existing migration.
 3. **Every write endpoint requires auth.** Public routes are listed in `SecurityConfig` — keep that list minimal.
-4. **Performance budget** (enforced on PRs by k6): p95 < 300 ms reads, < 500 ms writes, < 1% errors. List endpoints must be paginated. Watch for N+1 queries.
+4. **Performance budget** (enforced on PRs by k6 at a fixed ~180 req/s on seeded data): p95 < 300 ms reads, < 500 ms writes, < 1% errors, app keeps up with the rate. List endpoints must be paginated. Watch for N+1 queries.
 5. Run the relevant tests before committing. Keep PRs small: one feature per PR.
 6. Update this file (or the subfolder CLAUDE.md) when you add a command, convention, or gotcha. Keep it short.
+7. **Load test follows the API.** New or changed endpoint → add it to `loadtest/load.js` in the scenario real users would hit it from, weighted like real traffic (reads ≫ writes). New tables real users would fill → seed them in `loadtest/seed.sql` at realistic volume. Say what you changed in the PR description.
 
 ## API (all under `/api`)
 `POST auth/register|login {username,password}` → `{token, username}` ·

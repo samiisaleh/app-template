@@ -1,63 +1,96 @@
-// k6 load test: mostly readers, some writers who post and like.
-// Run: ./loadtest/run.sh  (or: docker compose run --rm k6 run -o experimental-prometheus-rw load.js)
+// k6 load test: a FIXED request rate with a realistic traffic mix, against seeded data (seed.sql).
+// Fixed rate = every run sends the same load, so runs are comparable even if the app gets slower.
+// RULE: every API endpoint real users hit must appear in a scenario below, weighted like real traffic.
+//
+// Mix (steady phase, ~180 req/s):  anonymous browsing 120/s · member browsing 40/s · writes 20/s
+// Run: ./loadtest/run.sh   (DURATION=1m by default)
 import http from 'k6/http'
-import { check, sleep } from 'k6'
+import { check } from 'k6'
 
 const BASE = __ENV.BASE_URL || 'http://localhost:8080'
 const DURATION = __ENV.DURATION || '1m'
+const WARMUP = '20s' // JIT warm-up; excluded from the budget
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+const steady = (rate, exec) => ({
+  executor: 'constant-arrival-rate',
+  rate, timeUnit: '1s', duration: DURATION, startTime: WARMUP,
+  preAllocatedVUs: Math.ceil(rate / 2), maxVUs: rate * 2, exec, tags: { phase: 'steady' },
+})
 
 export const options = {
   scenarios: {
-    readers: { executor: 'constant-vus', vus: 40, duration: DURATION, exec: 'read' },
-    writers: { executor: 'constant-vus', vus: 10, duration: DURATION, exec: 'write' },
+    warmup: { executor: 'constant-arrival-rate', rate: 40, timeUnit: '1s', duration: WARMUP,
+              preAllocatedVUs: 20, maxVUs: 80, exec: 'browse', tags: { phase: 'warmup' } },
+    browse: steady(120, 'browse'),
+    member_browse: steady(40, 'memberBrowse'),
+    write: steady(20, 'write'),
   },
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(95)', 'p(99)'],
-  // Performance budget: the PR check fails if these are crossed.
+  // Performance budget (steady phase only). The PR check fails if any is crossed.
   thresholds: {
-    http_req_failed: ['rate<0.01'],
-    'http_req_duration{scenario:readers}': ['p(95)<300'],
-    'http_req_duration{scenario:writers}': ['p(95)<500'],
+    'http_req_failed{phase:steady}': ['rate<0.01'],
+    'http_req_duration{kind:read,phase:steady}': ['p(95)<300'],
+    'http_req_duration{kind:write,phase:steady}': ['p(95)<500'],
+    dropped_iterations: ['count<50'], // the app could not keep up with the fixed rate
   },
 }
 
+const tags = (kind, name) => ({ tags: { kind, name } }) // phase (warmup/steady) comes from the scenario
+
 export function setup() {
   const tokens = []
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 20; i++) {
     const username = `load_${Date.now().toString(36)}_${i}`
     const res = http.post(`${BASE}/api/auth/register`, JSON.stringify({ username, password: 'password123' }), {
-      headers: JSON_HEADERS,
+      headers: JSON_HEADERS, tags: { phase: 'setup' },
     })
-    check(res, { 'registered': (r) => r.status === 201 })
+    check(res, { registered: (r) => r.status === 201 })
     tokens.push(res.json('token'))
   }
   return { tokens }
 }
 
-export function read() {
-  const res = http.get(`${BASE}/api/posts?page=${Math.floor(Math.random() * 3)}`, { tags: { name: 'GET /api/posts' } })
+// Most visitors read the first page; fewer scroll deeper (pages 0-4 of 20,000 posts).
+const page = () => [0, 0, 0, 0, 1, 1, 2, 3, 4][Math.floor(Math.random() * 9)]
+const auth = (data) => ({ ...JSON_HEADERS, Authorization: `Bearer ${data.tokens[Math.floor(Math.random() * data.tokens.length)]}` })
+
+export function browse() {
+  const res = http.get(`${BASE}/api/posts?page=${page()}`, tags('read', 'GET /api/posts'))
   check(res, { 'feed 200': (r) => r.status === 200 })
-  sleep(0.5)
 }
 
+// Logged-in reads take a different query path (likedByMe per post).
+export function memberBrowse(data) {
+  const res = http.get(`${BASE}/api/posts?page=${page()}`, { headers: auth(data), ...tags('read', 'GET /api/posts (member)') })
+  check(res, { 'member feed 200': (r) => r.status === 200 })
+}
+
+// One write action per iteration, weighted like real use: likes are common, posting less so, deleting rare.
 export function write(data) {
-  const token = data.tokens[__VU % data.tokens.length]
-  const auth = { headers: { ...JSON_HEADERS, Authorization: `Bearer ${token}` } }
-
-  const created = http.post(`${BASE}/api/posts`, JSON.stringify({ content: `k6 post ${Date.now()}` }), {
-    ...auth, tags: { name: 'POST /api/posts' },
-  })
-  check(created, { 'post 201': (r) => r.status === 201 })
-
-  if (created.status === 201) {
-    const id = created.json('id')
-    const liked = http.put(`${BASE}/api/posts/${id}/like`, null, { ...auth, tags: { name: 'PUT /api/posts/:id/like' } })
-    check(liked, { 'like 200': (r) => r.status === 200 })
+  const headers = auth(data)
+  const r = Math.random()
+  if (r < 0.5) {
+    const id = 1 + Math.floor(Math.random() * 20000) // a seeded post
+    const res = http.put(`${BASE}/api/posts/${id}/like`, null, { headers, ...tags('write', 'PUT /api/posts/:id/like') })
+    check(res, { 'like 200': (x) => x.status === 200 })
+  } else if (r < 0.7) {
+    const id = 1 + Math.floor(Math.random() * 20000)
+    const res = http.del(`${BASE}/api/posts/${id}/like`, null, { headers, ...tags('write', 'DELETE /api/posts/:id/like') })
+    check(res, { 'unlike 200': (x) => x.status === 200 })
+  } else {
+    const created = http.post(`${BASE}/api/posts`, JSON.stringify({ content: `k6 post ${Date.now()}` }), {
+      headers, ...tags('write', 'POST /api/posts'),
+    })
+    check(created, { 'post 201': (x) => x.status === 201 })
+    if (r > 0.95 && created.status === 201) {
+      const res = http.del(`${BASE}/api/posts/${created.json('id')}`, null, { headers, ...tags('write', 'DELETE /api/posts/:id') })
+      check(res, { 'delete 204': (x) => x.status === 204 })
+    }
   }
-  sleep(1)
 }
 
-// Writes summary.json + summary.md (the PR comment body) next to the script.
+// Writes results/summary.md (the PR comment body) and results/summary.json.
 export function handleSummary(data) {
   const m = data.metrics
   const ms = (v) => (v === undefined ? 'n/a' : `${v.toFixed(1)} ms`)
@@ -67,16 +100,18 @@ export function handleSummary(data) {
   }
   const row = (label, metric) =>
     `| ${label} | ${ms(m[metric]?.values['avg'])} | ${ms(m[metric]?.values['p(95)'])} | ${ms(m[metric]?.values['p(99)'])} | ${pass(metric)} |`
+  const failed = m['http_req_failed{phase:steady}']?.values.rate ?? m.http_req_failed.values.rate
+  const dropped = m.dropped_iterations?.values.count ?? 0
 
   const md = [
     `| | avg | p95 | p99 | budget |`,
     `|---|---|---|---|---|`,
-    row('All requests', 'http_req_duration'),
-    row('Readers (GET feed)', 'http_req_duration{scenario:readers}'),
-    row('Writers (post + like)', 'http_req_duration{scenario:writers}'),
+    row('Reads (anonymous + members)', 'http_req_duration{kind:read,phase:steady}'),
+    row('Writes (post, like, unlike, delete)', 'http_req_duration{kind:write,phase:steady}'),
     '',
-    `**Throughput:** ${m.http_reqs.values.rate.toFixed(1)} req/s · **Requests:** ${m.http_reqs.values.count} · ` +
-      `**Failed:** ${(m.http_req_failed.values.rate * 100).toFixed(2)}% ${pass('http_req_failed')}`,
+    `**Load:** fixed ~180 req/s after ${WARMUP} warm-up, on 20k seeded posts · **Requests:** ${m.http_reqs.values.count} · ` +
+      `**Failed:** ${(failed * 100).toFixed(2)}% ${pass('http_req_failed{phase:steady}')} · ` +
+      `**Couldn't keep up (dropped):** ${dropped} ${pass('dropped_iterations')}`,
   ].join('\n')
 
   return {

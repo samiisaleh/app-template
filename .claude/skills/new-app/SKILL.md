@@ -34,7 +34,7 @@ Replace the example `post` domain with the app's core domain, following the same
 - **Backend**: entity, repository (constructor projections, no N+1), service (rules + domain exceptions), controller (records + validation), `SecurityConfig` public routes.
 - **Tests**: unit tests per service and controller slice, plus a `<Pascal>FlowIT` covering the main user journey and auth rules.
 - **Frontend**: `api.ts` types and functions, components, `App.tsx`, tests in `App.test.tsx`. Keep it simple and mobile-friendly.
-- **Load test**: rewrite `loadtest/load.js` scenarios for the new read and write paths. Keep the thresholds and `handleSummary`.
+- **Load test**: rewrite `loadtest/load.js` scenarios so every endpoint is hit with a realistic mix (keep the fixed-rate executors, thresholds and `handleSummary`), and rewrite `loadtest/seed.sql` to fill the new tables at realistic volume.
 - **Docs**: rewrite the top of `CLAUDE.md` (one-line description + the API section) and `README.md`. Keep the rules.
 
 ## 5. Verify, all green before you push

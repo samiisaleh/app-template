@@ -7,14 +7,14 @@ APP = 'uri!~"/actuator.*"'
 
 PANELS = [
     # (title, unit, [(expr, legend)])
-    ("k6: requests / sec", "reqps", [("sum(rate(k6_http_reqs_total[$__rate_interval]))", "total")]),
+    ("k6: requests / sec", "reqps", [("sum(rate(k6_http_reqs_total[20s]))", "total")]),
     ("k6: p95 response time by scenario (client side)", "s",
-     [("histogram_quantile(0.95, sum by (scenario) (rate(k6_http_req_duration_seconds[$__rate_interval])))", "{{scenario}} p95"),
-      ("histogram_quantile(0.99, sum(rate(k6_http_req_duration_seconds[$__rate_interval])))", "all p99")]),
-    ("k6: virtual users", "short", [("sum(k6_vus)", "VUs")]),
-    ("k6: failed requests / sec", "reqps", [("sum(rate(k6_http_reqs_total{expected_response=\"false\"}[$__rate_interval])) or vector(0)", "failed")]),
-    ("App: p95 latency by endpoint", "s", [(f'histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{{{APP}}}[$__rate_interval])))', "{{method}} {{uri}}")]),
-    ("App: requests / sec by status", "reqps", [(f'sum by (status) (rate(http_server_requests_seconds_count{{{APP}}}[$__rate_interval]))', "{{status}}")]),
+     [("histogram_quantile(0.95, sum by (scenario) (rate(k6_http_req_duration_seconds{scenario!=\"\"}[20s])))", "{{scenario}} p95"),
+      ("histogram_quantile(0.99, sum(rate(k6_http_req_duration_seconds{scenario!=\"\"}[20s])))", "all p99")]),
+    ("k6: simulated users busy at once", "short", [("sum(k6_vus)", "busy VUs")]),
+    ("k6: failed requests / sec", "reqps", [("sum(rate(k6_http_reqs_total{expected_response=\"false\"}[20s])) or vector(0)", "failed")]),
+    ("App: p95 latency by endpoint", "s", [(f'histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{{{APP}}}[20s])))', "{{method}} {{uri}}")]),
+    ("App: requests / sec by status", "reqps", [(f'sum by (status) (rate(http_server_requests_seconds_count{{{APP}}}[20s]))', "{{status}}")]),
     ("JVM: heap used", "bytes", [('sum(jvm_memory_used_bytes{area="heap"})', "heap used"),
 ]),
     ("App: CPU & DB pool", "short", [("process_cpu_usage", "process CPU (0-1)"),
