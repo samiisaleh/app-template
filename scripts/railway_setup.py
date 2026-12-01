@@ -80,6 +80,9 @@ def main():
     if postgres_id:
         gql('mutation($s: String!, $e: String!) { serviceInstanceUpdate(serviceId: $s, environmentId: $e, input: { sleepApplication: true }) }',
             {"s": postgres_id, "e": env_id})
+        # The setting only applies from the next deploy (verified): restart Postgres. Data is on a volume.
+        gql('mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }',
+            {"s": postgres_id, "e": env_id})
         print("postgres: sleeps when idle")
     else:
         print("WARNING: Postgres service not found yet; enable 'sleep' on it in the Railway dashboard")
