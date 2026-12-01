@@ -161,6 +161,8 @@ jobs:
             AND meaningful in absolute terms (>5 ms latency, >10 points CPU, >50 MB memory), or if there are ANY
             failed requests or requests waiting for a DB connection. No baseline? Judge against the budget in
             CLAUDE.md and say this PR will become the baseline once merged.
+            If endpoints differ between main and this PR (e.g. a new app's first PR replaces the example domain),
+            compare only the endpoints and resources that exist in both, and say the rest are new.
 
             ## Phase 2: Code review (thorough, whatever Phase 1 found)
             Read CLAUDE.md first and hold the PR to its rules.
