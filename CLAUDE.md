@@ -27,6 +27,7 @@ Public message board: anyone reads; logged-in users post, like, and delete their
 - Root `Dockerfile` builds frontend + backend into **one service**: Spring Boot serves the website at `/` and the API at `/api`. `railway.json` sets the health check. `backend/Dockerfile` is the fast local/CI variant (prebuilt jar).
 - New app: `python3 scripts/railway_setup.py <owner/repo>` creates the Railway project, Postgres, service, variables and domain (needs the Railway API token in the session environment). Merge to `main` → production deploys. Every PR gets its own preview environment and URL (own database).
 - Service variables: `APP_ENV=prod` (the app refuses to start with the dev `JWT_SECRET`), `JWT_SECRET`, `DB_URL`/`DB_USER`/`DB_PASSWORD` (from the Postgres service), `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health`.
+- **Sleeps when idle** (Railway Serverless, `railway.json` + Postgres setting): after ~10 min without traffic, it costs nothing; the first visit after takes ~10-20 s to wake. Idle DB connections close after 2 min (`hikari.minimum-idle: 0`) so the app can actually go quiet. Don't add background timers or polling without considering this.
 - E2E against a deployed app: `cd frontend && PLAYWRIGHT_BASE_URL=https://<url> npm run e2e`.
 
 ## Rules for every change

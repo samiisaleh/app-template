@@ -68,6 +68,22 @@ def main():
         }}})
     print("variables: set (JWT_SECRET generated, not shown)")
 
+    # Sleep when idle (Railway Serverless): web via railway.json; Postgres here.
+    postgres_id = None
+    for _ in range(24):  # the template creates Postgres asynchronously
+        services = gql('query($id: String!) { project(id: $id) { services { edges { node { id name } } } } }',
+                       {"id": project_id})["project"]["services"]["edges"]
+        postgres_id = next((s["node"]["id"] for s in services if s["node"]["name"] == "Postgres"), None)
+        if postgres_id:
+            break
+        time.sleep(5)
+    if postgres_id:
+        gql('mutation($s: String!, $e: String!) { serviceInstanceUpdate(serviceId: $s, environmentId: $e, input: { sleepApplication: true }) }',
+            {"s": postgres_id, "e": env_id})
+        print("postgres: sleeps when idle")
+    else:
+        print("WARNING: Postgres service not found yet; enable 'sleep' on it in the Railway dashboard")
+
     domain = gql("mutation($i: ServiceDomainCreateInput!) { serviceDomainCreate(input: $i) { domain } }",
                  {"i": {"environmentId": env_id, "serviceId": service_id, "targetPort": 8080}}
                  )["serviceDomainCreate"]["domain"]

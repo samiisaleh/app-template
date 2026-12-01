@@ -8,6 +8,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/messageboard}
     username: ${DB_USER:messageboard}
     password: ${DB_PASSWORD:messageboard}
+    hikari:
+      # Close idle DB connections so an idle app sends nothing and Railway can put it (and Postgres) to sleep.
+      minimum-idle: 0
+      idle-timeout: 120000
   jpa:
     open-in-view: false
     hibernate:
