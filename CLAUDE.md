@@ -18,12 +18,13 @@ Public message board: anyone reads; logged-in users post, like, and delete their
 | Backend unit tests (fast, no Docker) | `cd backend && ./mvnw test` |
 | Backend all tests (needs Docker) | `cd backend && ./mvnw verify` |
 | Frontend tests / lint / build | `cd frontend && npm test && npm run lint && npm run build` |
+| Browser (e2e) tests, desktop + phone | backend up (`docker compose up -d --build --wait postgres app`), then `cd frontend && npm run e2e` |
 | Run everything locally | `cd backend && ./mvnw -q package -DskipTests && cd .. && docker compose up -d --build --wait` then `cd frontend && npm run dev` |
 | Load test + screenshot | `./loadtest/run.sh` → `loadtest/results/` (summary.md, resources.md, dashboard.png) |
 | Cloud session: start Docker first | `pgrep dockerd \|\| (sudo dockerd > /tmp/dockerd.log 2>&1 &)` |
 
 ## Rules for every change
-1. **Tests are required.** New backend behaviour → unit test (`*Test.java`) for logic + integration test (`*IT.java`) for the HTTP flow. New UI behaviour → a test in `*.test.tsx`.
+1. **Tests are required.** New backend behaviour → unit test (`*Test.java`) for logic + integration test (`*IT.java`) for the HTTP flow. New UI behaviour → a test in `*.test.tsx`. New or changed user journey → a Playwright test in `frontend/e2e/`.
 2. **Schema changes only via a new Flyway file** `backend/src/main/resources/db/migration/V<next>__<desc>.sql`. Never edit an existing migration.
 3. **Every write endpoint requires auth.** Public routes are listed in `SecurityConfig` — keep that list minimal.
 4. **Performance budget** (enforced on PRs by k6 at a fixed ~180 req/s on seeded data): p95 < 300 ms reads, < 500 ms writes, < 1% errors, app keeps up with the rate. List endpoints must be paginated. Watch for N+1 queries.
