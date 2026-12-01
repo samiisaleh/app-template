@@ -19,7 +19,7 @@ export default function App() {
       const first = await api.listPosts(token, 0)
       setPosts(first.content)
       setPage(0)
-      setHasMore(first.page.totalPages > 1)
+      setHasMore(first.hasNext)
       setError(null)
     } catch (err) {
       setError((err as Error).message)
@@ -33,8 +33,8 @@ export default function App() {
       const next = await api.listPosts(token, page + 1)
       // New posts shift page boundaries, so skip any we already show.
       setPosts((ps) => [...ps, ...next.content.filter((n) => !ps.some((p) => p.id === n.id))])
-      setPage(next.page.number)
-      setHasMore(next.page.number + 1 < next.page.totalPages)
+      setPage(next.page)
+      setHasMore(next.hasNext)
     } catch (err) {
       setError((err as Error).message)
     } finally {

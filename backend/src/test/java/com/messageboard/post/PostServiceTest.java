@@ -6,14 +6,16 @@ import com.messageboard.common.ForbiddenException;
 import com.messageboard.common.NotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.Page;
+import org.springframework.data.domain.SliceImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
@@ -65,11 +67,38 @@ class PostServiceTest {
 
     @Test
     void feedClampsPageSizeAndUsesAnonymousViewer() {
-        when(posts.findFeed(anyLong(), any())).thenReturn(Page.empty());
+        when(posts.findFeed(anyLong(), any())).thenReturn(new SliceImpl<>(List.of()));
 
         service.feed(null, -3, 10_000);
 
         verify(posts).findFeed(PostService.ANONYMOUS, PageRequest.of(0, PostService.MAX_PAGE_SIZE));
+    }
+
+    @Test
+    void likeIncrementsCountOnlyWhenALikeWasAdded() {
+        when(posts.existsById(10L)).thenReturn(true);
+        when(posts.findView(10L, 1L)).thenReturn(Optional.of(view()));
+        when(likes.like(10L, 1L)).thenReturn(1, 0); // first like adds a row, second is a no-op
+
+        service.like(1L, 10L);
+        service.like(1L, 10L);
+
+        verify(posts, times(1)).adjustLikeCount(10L, 1);
+    }
+
+    @Test
+    void unlikeDecrementsCountOnlyWhenALikeWasRemoved() {
+        when(posts.existsById(10L)).thenReturn(true);
+        when(posts.findView(10L, 1L)).thenReturn(Optional.of(view()));
+        when(likes.unlike(10L, 1L)).thenReturn(0); // never liked
+
+        service.unlike(1L, 10L);
+
+        verify(posts, never()).adjustLikeCount(anyLong(), anyInt());
+    }
+
+    private static PostView view() {
+        return new PostView(10L, "u1", "hi", java.time.Instant.EPOCH, 0, false);
     }
 
     private static Post postOwnedBy(long userId) {

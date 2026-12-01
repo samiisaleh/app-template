@@ -6,7 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.SliceImpl;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -37,13 +38,14 @@ class PostControllerTest {
 
     @Test
     void feedIsPublic() throws Exception {
-        when(postService.feed(isNull(), eq(0), eq(20))).thenReturn(new PageImpl<>(List.of(sample)));
+        when(postService.feed(isNull(), eq(0), eq(20))).thenReturn(new SliceImpl<>(List.of(sample), PageRequest.of(0, 20), true));
 
         mvc.perform(get("/api/posts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].author").value("alice"))
                 .andExpect(jsonPath("$.content[0].likeCount").value(2))
-                .andExpect(jsonPath("$.page.totalElements").value(1));
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.hasNext").value(true));
     }
 
     @Test

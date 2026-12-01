@@ -3,7 +3,6 @@ package com.messageboard.post;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -24,10 +23,10 @@ public class PostController {
 
     /** Public. If a valid token is sent, likedByMe is filled in. */
     @GetMapping
-    public PagedModel<PostView> feed(@AuthenticationPrincipal Jwt jwt,
-                                     @RequestParam(defaultValue = "0") int page,
-                                     @RequestParam(defaultValue = "20") int size) {
-        return new PagedModel<>(postService.feed(userIdOrNull(jwt), page, size));
+    public FeedResponse feed(@AuthenticationPrincipal Jwt jwt,
+                             @RequestParam(defaultValue = "0") int page,
+                             @RequestParam(defaultValue = "20") int size) {
+        return FeedResponse.of(postService.feed(userIdOrNull(jwt), page, size));
     }
 
     @PostMapping

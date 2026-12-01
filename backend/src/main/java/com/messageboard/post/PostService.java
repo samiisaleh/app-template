@@ -3,8 +3,8 @@ package com.messageboard.post;
 import com.messageboard.auth.AppUserRepository;
 import com.messageboard.common.ForbiddenException;
 import com.messageboard.common.NotFoundException;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +25,7 @@ public class PostService {
     }
 
     @Transactional(readOnly = true)
-    public Page<PostView> feed(Long viewerId, int page, int size) {
+    public Slice<PostView> feed(Long viewerId, int page, int size) {
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         return posts.findFeed(viewerOrAnon(viewerId), PageRequest.of(Math.max(page, 0), safeSize));
     }
@@ -48,14 +48,18 @@ public class PostService {
     @Transactional
     public PostView like(long userId, long postId) {
         requireExists(postId);
-        likes.like(postId, userId);
+        if (likes.like(postId, userId) == 1) {
+            posts.adjustLikeCount(postId, 1);
+        }
         return view(postId, userId);
     }
 
     @Transactional
     public PostView unlike(long userId, long postId) {
         requireExists(postId);
-        likes.deleteById(new PostLike.Id(postId, userId));
+        if (likes.unlike(postId, userId) == 1) {
+            posts.adjustLikeCount(postId, -1);
+        }
         return view(postId, userId);
     }
 

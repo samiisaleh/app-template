@@ -17,4 +17,9 @@ SELECT 1 + floor(random() * 20000)::int, 1 + floor(random() * 1000)::int
 FROM generate_series(1, 50000)
 ON CONFLICT DO NOTHING;
 
+-- like_count is denormalized (V2 migration): keep it consistent with the seeded likes.
+UPDATE post p SET like_count = c.n
+FROM (SELECT post_id, count(*) AS n FROM post_like GROUP BY post_id) c
+WHERE c.post_id = p.id;
+
 ANALYZE;

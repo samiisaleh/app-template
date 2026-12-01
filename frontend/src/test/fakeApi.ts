@@ -21,5 +21,7 @@ export function mockFetch(routes: Record<string, Handler>) {
 
 export const page = <T,>(content: T[], number = 0, totalPages = 1) => ({
   content,
-  page: { size: 20, number, totalElements: content.length, totalPages },
+  page: number,
+  size: 20,
+  hasNext: number + 1 < totalPages,
 })

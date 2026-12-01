@@ -33,5 +33,5 @@ Public message board: anyone reads; logged-in users post, like, and delete their
 
 ## API (all under `/api`)
 `POST auth/register|login {username,password}` → `{token, username}` ·
-`GET posts?page&size` (public) · `POST posts {content}` · `DELETE posts/{id}` (author only) ·
+`GET posts?page&size` (public) → `{content, page, size, hasNext}` · `POST posts {content}` · `DELETE posts/{id}` (author only) ·
 `PUT|DELETE posts/{id}/like` (idempotent). Errors are RFC 9457 problem+json (`detail` field).

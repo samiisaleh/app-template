@@ -9,9 +9,12 @@ export interface Post {
   likedByMe: boolean
 }
 
+/** One page of results. No total count (it is expensive): `hasNext` says whether to offer "Load more". */
 export interface Page<T> {
   content: T[]
-  page: { size: number; number: number; totalElements: number; totalPages: number }
+  page: number
+  size: number
+  hasNext: boolean
 }
 
 export interface Session {

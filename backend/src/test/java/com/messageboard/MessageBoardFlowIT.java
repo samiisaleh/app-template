@@ -53,6 +53,44 @@ class MessageBoardFlowIT extends IntegrationTestBase {
     }
 
     @Test
+    void likeCountStaysCorrectAcrossUsersAndRepeats() throws Exception {
+        String author = register(uniqueName("fay"));
+        String u1 = register(uniqueName("gus"));
+        String u2 = register(uniqueName("hal"));
+        long postId = createPost(author, "Count me");
+
+        like(u1, postId);
+        like(u1, postId); // repeat: no double count
+        like(u2, postId);
+        mvc.perform(get("/api/posts").param("size", "50"))
+                .andExpect(jsonPath("$.content[?(@.id == " + postId + ")].likeCount").value(org.hamcrest.Matchers.contains(2)));
+
+        mvc.perform(delete("/api/posts/{id}/like", postId).header("Authorization", bearer(u1)))
+                .andExpect(jsonPath("$.likeCount").value(1));
+        mvc.perform(delete("/api/posts/{id}/like", postId).header("Authorization", bearer(u1))) // repeat: no double decrement
+                .andExpect(jsonPath("$.likeCount").value(1));
+    }
+
+    @Test
+    void feedReportsWhetherThereIsANextPage() throws Exception {
+        String token = register(uniqueName("ivy"));
+        createPost(token, "one");
+        createPost(token, "two");
+
+        mvc.perform(get("/api/posts").param("size", "1"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        mvc.perform(get("/api/posts").param("size", "50").param("page", "100000"))
+                .andExpect(jsonPath("$.content.length()").value(0))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    private void like(String token, long postId) throws Exception {
+        mvc.perform(put("/api/posts/{id}/like", postId).header("Authorization", bearer(token)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void writesRequireLogin() throws Exception {
         mvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"x\"}"))
                 .andExpect(status().isUnauthorized());
