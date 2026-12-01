@@ -1,0 +1,17 @@
+{
+  "resources": {
+    "peak_cpu_percent": 55.900000000000006,
+    "avg_cpu_percent": 21.709735251198666,
+    "peak_heap_mb": 67.49971771240234,
+    "heap_max_mb": 742.4375,
+    "gc_pause_ms_total": 166.01946666666663,
+    "peak_db_connections_active": 3.0,
+    "peak_db_connections_waiting": 0.0,
+    "peak_threads": 20.0
+  },
+  "endpoint_p95_ms": {
+    "GET /api/posts": 8.372977261876507,
+    "POST /api/posts": 18.567155252235573,
+    "PUT /api/posts/{id}/like": 13.945519013467596
+  }
+}
