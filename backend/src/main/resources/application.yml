@@ -1,7 +1,5 @@
 server:
-  # Behind a hosting proxy, use the client IP from X-Forwarded-For, but only when the request
-  # comes from a private-network proxy (Tomcat RemoteIpValve), so clients can't spoof it.
-  forward-headers-strategy: native
+  port: ${PORT:8080}   # Railway sets PORT
 
 spring:
   application:
@@ -19,6 +17,7 @@ spring:
       enabled: true
 
 app:
+  env: ${APP_ENV:dev}   # prod = deployed: refuses to start with the dev JWT secret
   security:
     auth-requests-per-minute: 30   # per client IP, login + register (env: APP_SECURITY_AUTH_REQUESTS_PER_MINUTE)
   jwt:

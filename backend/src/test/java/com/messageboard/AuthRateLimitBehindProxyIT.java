@@ -14,8 +14,8 @@ import java.net.http.HttpResponse;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Over real HTTP (MockMvc skips Tomcat's RemoteIpValve). The test client connects from 127.0.0.1,
- * which Tomcat treats as a trusted internal proxy, so X-Forwarded-For identifies the real client.
+ * Over real HTTP. The test client connects from 127.0.0.1, a trusted proxy range for ClientIpResolver,
+ * so X-Forwarded-For identifies the real client, as behind Railway's proxies.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "app.security.auth-requests-per-minute=2")

@@ -1,0 +1,9 @@
+**/node_modules
+**/target
+**/dist
+frontend/test-results
+frontend/playwright-report
+loadtest
+observability
+docs
+.git

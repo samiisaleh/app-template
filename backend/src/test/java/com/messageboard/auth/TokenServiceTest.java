@@ -20,7 +20,7 @@ class TokenServiceTest {
     void issuedTokenDecodesWithUsernameAndUserId() {
         var config = new SecurityConfig();
         var props = new JwtProperties("test-secret-test-secret-test-secret-123", Duration.ofHours(1));
-        var key = config.jwtKey(props);
+        var key = config.jwtKey(props, "dev");
         var now = Instant.now();
         var service = new TokenService(config.jwtEncoder(key), props, Clock.fixed(now, ZoneOffset.UTC));
 

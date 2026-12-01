@@ -27,6 +27,11 @@ Then call `register_repo_root` (directory `/home/user/<slug>`).
 ## 3. Rename
 `scripts/new-app.sh <slug> "<Display Name>"`, commit "Rename template to <Display Name>", and `git push -u origin main`. Both commits go straight to `main`, which keeps the feature PR diff clean.
 
+## 3b. Deploy (Railway)
+`python3 scripts/railway_setup.py $OWNER/<slug>`. It creates the Railway project (PR previews on), Postgres, the `web` service on `main`, variables and a public URL, then waits for the first deploy. The renamed template is a working app, so it goes live now, and the MVP PR gets its own preview URL.
+- `Repository ... not accessible`: Railway's GitHub app lacks access. Ask the user to allow it (github.com/settings/installations → Railway → All repositories), then re-run.
+- Any other API error (e.g. no token in this environment): skip deploying, finish the MVP, and tell the user what's missing.
+
 ## 4. Build the MVP on a branch `feat/mvp`
 Keep: `auth/`, `common/`, `config/`, `IntegrationTestBase`, all infra (compose, observability, workflows, loadtest/run.sh).
 Replace the example `post` domain with the app's core domain, following the same patterns (see `backend/CLAUDE.md`):
@@ -49,7 +54,7 @@ If Docker Hub rate-limits (429), skip the local load test: CI runs it.
 
 ## 6. Ship
 Commit, push `feat/mvp`, and open the PR with `gh api repos/$OWNER/<slug>/pulls -f head=feat/mvp -f base=main ...`. The PR body lists the MVP scope, the choices you made, and any follow-up ideas. Give the user:
-- the repo and PR links
+- the repo and PR links, and the live URL (the PR's own preview link appears on the PR from Railway)
 - a 3-line summary of what the MVP does
 - **only if this is a personal account** (not an org with an org-level secret): a reminder to add the `CLAUDE_CODE_OAUTH_TOKEN` repo secret, or the AI review will fail
 
