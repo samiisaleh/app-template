@@ -21,6 +21,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/messageboard
       JWT_SECRET: local-compose-secret-local-compose-secret
+      APP_SECURITY_AUTH_REQUESTS_PER_MINUTE: 1000   # load test signs up many users from one IP
     ports: ["8080:8080"]
     mem_limit: 1g        # realistic, comparable numbers between runs
     cpus: 2

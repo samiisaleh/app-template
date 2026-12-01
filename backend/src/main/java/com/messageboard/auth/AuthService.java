@@ -6,17 +6,22 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 public class AuthService {
 
     private final AppUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokens;
+    /** Compared against when the username doesn't exist, so failed logins take the same time either way. */
+    private final String dummyHash;
 
     public AuthService(AppUserRepository users, PasswordEncoder passwordEncoder, TokenService tokens) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
+        this.dummyHash = passwordEncoder.encode("timing-equalizer-not-a-real-password");
     }
 
     @Transactional
@@ -30,9 +35,11 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthDtos.TokenResponse login(AuthDtos.LoginRequest req) {
-        AppUser user = users.findByUsername(req.username())
-                .filter(u -> passwordEncoder.matches(req.password(), u.getPasswordHash()))
-                .orElseThrow(() -> new BadCredentialsException("bad credentials"));
-        return new AuthDtos.TokenResponse(tokens.issue(user), user.getUsername());
+        Optional<AppUser> user = users.findByUsername(req.username());
+        boolean matches = passwordEncoder.matches(req.password(), user.map(AppUser::getPasswordHash).orElse(dummyHash));
+        if (user.isEmpty() || !matches) {
+            throw new BadCredentialsException("bad credentials");
+        }
+        return new AuthDtos.TokenResponse(tokens.issue(user.get()), user.get().getUsername());
     }
 }

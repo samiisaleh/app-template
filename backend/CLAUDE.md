@@ -11,6 +11,11 @@ Package-by-feature under `com.messageboard`: `auth/`, `post/`, plus `config/` (s
 - List endpoints return a `Slice` (fetches size+1 to set `hasNext`), never a `Page`: a `Page` runs `COUNT(*)` over the whole table on every request.
 - `post.like_count` is denormalized: change it only via `PostRepository.adjustLikeCount`, in the same transaction as the like row, and only when a row was actually inserted/deleted. Seed data must set it too (`loadtest/seed.sql`).
 
+## Security
+- `/api/auth/**` is rate limited per client IP (`app.security.auth-requests-per-minute`, default 10; in-memory, so per instance). Anything that signs up many users from one IP must raise it: `IntegrationTestBase` and the compose `app` service (load test) do.
+- Failed logins take the same time whether or not the username exists (`AuthService` hashes against a dummy). Keep it that way.
+- API responses send `Content-Security-Policy: default-src 'none'` (JSON only, never HTML).
+
 ## Tests
 - `*Test.java` → Surefire (`./mvnw test`): plain Mockito unit tests, or `@WebMvcTest` slices with `@Import({SecurityConfig.class, GlobalExceptionHandler.class})` and `jwt()` from spring-security-test.
 - `*IT.java` → Failsafe (`./mvnw verify`): extend `IntegrationTestBase` (full app + real Postgres via Testcontainers, container shared across classes).

@@ -14,6 +14,8 @@ spring:
       enabled: true
 
 app:
+  security:
+    auth-requests-per-minute: 10   # per client IP, login + register (env: APP_SECURITY_AUTH_REQUESTS_PER_MINUTE)
   jwt:
     # Override in every real environment. Must be >= 32 bytes.
     secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}

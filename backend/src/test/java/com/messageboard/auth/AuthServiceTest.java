@@ -10,6 +10,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class AuthServiceTest {
@@ -51,10 +52,12 @@ class AuthServiceTest {
     }
 
     @Test
-    void loginUnknownUserFails() {
+    void loginUnknownUserFailsButStillChecksAPasswordHash() {
         when(users.findByUsername("ghost")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.login(new AuthDtos.LoginRequest("ghost", "x")))
                 .isInstanceOf(BadCredentialsException.class);
+        // Same work as a wrong password, so timing doesn't reveal that "ghost" doesn't exist.
+        verify(encoder).matches(eq("x"), any());
     }
 }
