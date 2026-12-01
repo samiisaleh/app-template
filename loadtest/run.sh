@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One command: build app, start stack, run k6, screenshot Grafana.
-# Output: loadtest/results/{summary.md,summary.json,dashboard.png}
+# Output: loadtest/results/{summary.md,summary.json,resources.md,resources.json,dashboard.png}
 # Env: DURATION (default 1m)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -14,6 +14,8 @@ docker compose run --rm -e DURATION="${DURATION:-1m}" k6 run -o experimental-pro
 K6_EXIT=$?
 sleep 10 # one more scrape so the graphs include the tail of the run
 END=$(( $(date +%s) * 1000 ))
+
+python3 loadtest/resources.py "$START" "$END" || echo "WARN: could not read resource metrics"
 
 (cd loadtest && [ -d node_modules ] || npm install --silent) >/dev/null
 node loadtest/screenshot.mjs "$START" "$END" loadtest/results/dashboard.png
