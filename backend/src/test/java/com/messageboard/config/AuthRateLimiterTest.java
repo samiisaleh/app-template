@@ -45,10 +45,28 @@ class AuthRateLimiterTest {
     }
 
     @Test
-    void memoryStaysBoundedUnderAFloodOfDistinctClients() {
-        for (int i = 0; i < AuthRateLimiter.MAX_TRACKED_CLIENTS * 3; i++) {
-            limiter.tryAcquire("2001:db8::" + i);
+    void floodOfNewClientsIsRefusedWithoutResettingExistingOnes() {
+        for (int i = 0; i < 4; i++) limiter.tryAcquire("1.1.1.1"); // 1.1.1.1 is over its limit
+        for (int i = 0; i < AuthRateLimiter.MAX_TRACKED_CLIENTS * 2; i++) {
+            limiter.tryAcquire("10." + (i / 65536) + "." + (i / 256 % 256) + "." + (i % 256));
         }
-        assertThat(limiter.trackedClients()).isLessThanOrEqualTo(AuthRateLimiter.MAX_TRACKED_CLIENTS + 1);
+
+        assertThat(limiter.trackedClients()).isLessThanOrEqualTo(AuthRateLimiter.MAX_TRACKED_CLIENTS);
+        assertThat(limiter.tryAcquire("1.1.1.1")).isFalse();      // its counter was NOT reset
+        assertThat(limiter.tryAcquire("9.9.9.9")).isFalse();      // newcomers wait while full (fail closed)
+
+        now.addAndGet(60_000);                                    // next minute: stale entries are purged
+        assertThat(limiter.tryAcquire("9.9.9.9")).isTrue();
+    }
+
+    @Test
+    void ipv6ClientsAreGroupedByTheirSlash64Network() {
+        assertThat(AuthRateLimiter.clientKey("2001:db8:aa:bb:1:2:3:4")).isEqualTo("2001:db8:aa:bb::/64");
+        assertThat(AuthRateLimiter.clientKey("2001:DB8:aa:bb::99")).isEqualTo("2001:db8:aa:bb::/64");
+        assertThat(AuthRateLimiter.clientKey("2001:db8::1")).isEqualTo("2001:db8:0:0::/64");
+        assertThat(AuthRateLimiter.clientKey("203.0.113.7")).isEqualTo("203.0.113.7");
+
+        for (int i = 0; i < 3; i++) limiter.tryAcquire("2001:db8:aa:bb::" + i);
+        assertThat(limiter.tryAcquire("2001:db8:aa:bb::ffff")).isFalse(); // rotating within the /64 doesn't help
     }
 }
