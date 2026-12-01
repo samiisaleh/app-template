@@ -10,16 +10,22 @@ The user gives an idea. You deliver a new GitHub repo with a working, tested MVP
 ## 1. Name it
 Pick `<slug>` (lowercase-dashes, e.g. `recipe-box`) and `<Display Name>`. Use the user's name if they gave one.
 
-## 2. Create the repo (REST only: GraphQL is blocked in cloud sessions)
+## 2. Create the repo and copy the template in (REST only: GraphQL is blocked in cloud sessions)
 ```bash
-OWNER=$(git remote get-url origin | sed -E 's#.*github.com[/:]([^/]+)/.*#\1#')
-env -u GH_TOKEN gh api -X POST repos/$OWNER/app-template/generate \
-  -f owner=$OWNER -f name=<slug> -F private=true -f description="<one line>"
+OWNER=$(git -C /home/user/app-template remote get-url origin | sed -E 's#.*github.com[/:]([^/]+)/.*#\1#')
+env -u GH_TOKEN gh api -X POST user/repos -f name=<slug> -F private=true -f description="<one line>"
+# If OWNER is an organization: gh api -X POST orgs/$OWNER/repos ... instead.
 ```
-Then call the `add_repo` tool (owner, repo=<slug>, access "push"), clone it to `/home/user/<slug>` as its result says, and call `register_repo_root`. If the clone is empty, wait ~10 s and retry: generation is async.
+Call the `add_repo` tool (owner, repo=<slug>, access "push"). The new repo is empty, so do **not** clone. Instead:
+```bash
+mkdir /home/user/<slug> && git -C /home/user/app-template archive HEAD | tar -x -C /home/user/<slug>
+cd /home/user/<slug> && git init -q -b main && git add -A && git commit -qm "Start from app-template"
+git remote add origin https://github.com/$OWNER/<slug>
+```
+Then call `register_repo_root` (directory `/home/user/<slug>`).
 
-## 3. Rename (in the new repo)
-`scripts/new-app.sh <slug> "<Display Name>"`. Commit it as "Rename template to <Display Name>" and push to `main`. This keeps the feature PR diff clean.
+## 3. Rename
+`scripts/new-app.sh <slug> "<Display Name>"`, commit "Rename template to <Display Name>", and `git push -u origin main`. Both commits go straight to `main`, which keeps the feature PR diff clean.
 
 ## 4. Build the MVP on a branch `feat/mvp`
 Keep: `auth/`, `common/`, `config/`, `IntegrationTestBase`, all infra (compose, observability, workflows, loadtest/run.sh).
