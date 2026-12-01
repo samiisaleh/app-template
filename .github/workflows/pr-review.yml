@@ -118,6 +118,10 @@ jobs:
             1. Correctness bugs, security issues (auth on every write endpoint!), missing tests.
             2. Performance: read the PR comment containing "<!-- perf-report -->" (gh pr view --comments).
                Call out regressions vs. the budget and any code in the diff likely to cause them (N+1 queries, missing indexes, unbounded queries).
+            3. Context files (CLAUDE.md, backend/CLAUDE.md, frontend/CLAUDE.md) are the memory for future agents.
+               If this PR adds or changes an endpoint, command, convention, dependency, or a non-obvious gotcha and
+               the matching CLAUDE.md wasn't updated, flag it and give the exact line to add. If it already updates
+               them, check the new text is accurate and short. Ignore routine changes that need no context.
             Verify before you claim: the diff hides surrounding code. For every issue, open the full file (and any
             caller) and confirm it is real. Cite file:line. If you cannot confirm it, phrase it as a question, not a finding.
             Keep it short and phone-readable: a verdict line (✅ approve / ⚠️ changes needed), then at most ~8 bullets.
