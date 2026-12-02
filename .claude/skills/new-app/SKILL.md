@@ -35,7 +35,7 @@ Then call `register_repo_root` (directory `/home/user/<slug>`).
 ## 4. Build the MVP on a branch `feat/mvp`
 Keep: `auth/`, `common/`, `config/`, `IntegrationTestBase`, all infra (compose, observability, workflows, loadtest/run.sh).
 Replace the example `post` domain with the app's core domain, following the same patterns (see `backend/CLAUDE.md`):
-- **Schema**: rewrite `V1__init.sql` (keep `app_user`) and delete the example's later migrations (`V2__*` onward). This is allowed only now, before the first release; afterwards migrations are append-only.
+- **Schema**: never edit or delete the existing migrations: step 3b already ran them on the production database, so Flyway would refuse to start (checksum mismatch). Add the next one, `V3__<app>.sql`, that drops the example's `post_like` and `post` tables, changes `app_user` if needed, and creates the app's tables.
 - **Backend**: entity, repository (constructor projections, no N+1), service (rules + domain exceptions), controller (records + validation), `SecurityConfig` public routes.
 - **Tests**: unit tests per service and controller slice, plus a `<Pascal>FlowIT` covering the main user journey and auth rules.
 - **Frontend**: `api.ts` types and functions, components, `App.tsx`, tests in `App.test.tsx`. Keep it simple and mobile-friendly.

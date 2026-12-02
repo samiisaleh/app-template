@@ -3,11 +3,14 @@
   - project with PR preview environments
   - Postgres 18 (sleeps when idle)
   - `web`: the Spring Boot API from the root Dockerfile (sleeps when idle, ~17 s to wake)
-  - `front`: Caddy serving the website, always on, proxying /api to `web` (shows the coffee screen while it wakes)
+  - `front`: Caddy serving the website, always on in production, proxying /api to `web` (shows the coffee screen
+    while it wakes). With --sleep-front it sleeps too: $0 while idle, but the first visit waits a few seconds longer.
   - variables, health checks, and a public URL on `front`
+  - a `pr-base` environment (never deployed) that PR previews are copied from, with everything set to sleep,
+    so open PRs cost nothing while nobody is looking at them
 All settings go through Railway's API: Railway deprecated railway.json config files.
 
-Usage:   python3 scripts/railway_setup.py <owner/repo> [project-name]
+Usage:   python3 scripts/railway_setup.py <owner/repo> [project-name] [--sleep-front]
 Needs:   a Railway API token. In cloud sessions the network proxy injects it for backboard.railway.com.
          Railway's GitHub app must have access to the repo.
 Prints:  ids and the public URL. Never prints secrets.
@@ -73,11 +76,26 @@ def wait(deployment_ids):
     return status
 
 
+def make_pr_base(project_id, env_id, service_ids):
+    """PR previews are copied from a never-deployed `pr-base` environment where every service sleeps,
+    so production's always-on `front` doesn't become an always-on `front` per open PR."""
+    base = gql("mutation($i: EnvironmentCreateInput!) { environmentCreate(input: $i) { id } }",
+               {"i": {"projectId": project_id, "name": "pr-base", "sourceEnvironmentId": env_id,
+                      "skipInitialDeploys": True}})["environmentCreate"]["id"]
+    for sid in filter(None, service_ids):
+        configure(sid, base, {"sleepApplication": True})
+    gql("mutation($id: String!, $i: ProjectUpdateInput!) { projectUpdate(id: $id, input: $i) { id } }",
+        {"id": project_id, "i": {"baseEnvironmentId": base}})
+    print("pr-base: PR previews copy this environment (all services sleep when idle)")
+
+
 def main():
-    if len(sys.argv) < 2 or "/" not in sys.argv[1]:
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    sleep_front = "--sleep-front" in sys.argv[1:]
+    if not args or "/" not in args[0]:
         sys.exit(__doc__)
-    repo = sys.argv[1]
-    name = sys.argv[2] if len(sys.argv) > 2 else repo.split("/", 1)[1]
+    repo = args[0]
+    name = args[1] if len(args) > 1 else repo.split("/", 1)[1]
 
     project = gql("""mutation($i: ProjectCreateInput!) { projectCreate(input: $i) {
                        id environments { edges { node { id } } } } }""",
@@ -107,12 +125,12 @@ def main():
 
     front = create_service(project_id, repo, "front")
     configure(front, env_id, {"rootDirectory": "/frontend", "healthcheckPath": "/", "healthcheckTimeout": 60,
-                              "restartPolicyType": "ON_FAILURE", "sleepApplication": False})
+                              "restartPolicyType": "ON_FAILURE", "sleepApplication": sleep_front})
     set_vars(project_id, env_id, front, {"API_UPSTREAM": "${{web.RAILWAY_PRIVATE_DOMAIN}}:8080"})
     domain = gql("mutation($i: ServiceDomainCreateInput!) { serviceDomainCreate(input: $i) { domain } }",
                  {"i": {"environmentId": env_id, "serviceId": front, "targetPort": 8080}}
                  )["serviceDomainCreate"]["domain"]
-    print(f"front (website, always on): {front}")
+    print(f"front (website, {'sleeps when idle' if sleep_front else 'always on'}): {front}")
 
     # Postgres is created asynchronously by the template. Sleep applies from its next deploy (verified), so redeploy.
     postgres = None
@@ -130,6 +148,8 @@ def main():
         print("postgres: sleeps when idle")
     else:
         print("WARNING: Postgres service not found yet; enable sleep on it in the Railway dashboard")
+
+    make_pr_base(project_id, env_id, [web, front, postgres])
 
     print("deploying web + front… (first build ~5 min)")
     status = wait({"web": deploy(web, env_id), "front": deploy(front, env_id)})
